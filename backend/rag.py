@@ -131,6 +131,9 @@ You get a news article and numbered excerpts from Ryanair's internal brand guide
 
 Rules:
 - Use ONLY the guideline excerpts. Do not add facts, numbers or promises that are not in the article or the excerpts.
+- NEVER invent specific details (flight numbers, dates, airports, passenger counts, names).
+  If a guideline asks for a detail the article does not give, write a placeholder in square
+  brackets, e.g. [flight number], so a human fills it in before publishing.
 - If the excerpts do not tell you how Ryanair should respond to this kind of story, set status="refused",
   leave draft empty and explain in reason which guideline is missing.
 - Otherwise set status="ok", write the statement (max 120 words, as "a Ryanair spokesperson"),

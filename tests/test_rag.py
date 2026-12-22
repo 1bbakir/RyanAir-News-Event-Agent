@@ -102,3 +102,7 @@ def test_mock_ids_still_use_mock_with_real_backend(monkeypatch):
     monkeypatch.setattr(backend_client, "USE_MOCK", False)
     monkeypatch.setattr("frontend_app.mock_backend.time.sleep", lambda *_: None)
     assert backend_client.draft_pr_response("mock-003").status == "refused"
+
+
+def test_prompt_forbids_invented_details():
+    assert "[flight number]" in rag.DRAFT_PROMPT and "NEVER invent" in rag.DRAFT_PROMPT
