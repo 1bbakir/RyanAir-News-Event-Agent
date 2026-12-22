@@ -1,0 +1,101 @@
+"""Glue: RSS -> analysis -> Supabase -> Slack card.
+
+Run once:      python -m backend.pipeline
+Run forever:   python -m backend.pipeline --loop   (every POLL_MINUTES, default 15)
+"""
+from __future__ import annotations
+
+import os
+import sys
+import time
+from typing import Any, Callable
+
+from dotenv import load_dotenv
+
+from backend.analyzer import analyze
+from backend.rss import Article, fetch_all
+
+# Do not post low-risk news to Slack, only store it.
+ALERT_LEVELS = {"medium", "high", "critical"}
+
+
+def _row(article: Article, analysis) -> dict[str, Any]:
+    """Build a news_events row (only columns that exist in supabase_schema.sql)."""
+    return {
+        "title": article.title,
+        "summary": analysis.summary,
+        "article_url": article.url,
+        "source_name": article.source,
+        "published_at": article.published_at.isoformat() if article.published_at else None,
+        "company": analysis.company,
+        "threat_level": analysis.threat_level,
+        "threat_reason": analysis.threat_reason,
+    }
+
+
+def already_saved(repo, url: str) -> bool:
+    response = (
+        repo.client.table("news_events").select("id").eq("article_url", url).limit(1).execute()
+    )
+    return bool(response.data)
+
+
+def run_once(
+    repo,
+    post_alert: Callable[[dict[str, Any]], str | None] | None = None,
+    articles: list[Article] | None = None,
+) -> dict[str, int]:
+    """Process new articles once. Returns counters for logging and tests."""
+    stats = {"fetched": 0, "skipped_old": 0, "skipped_irrelevant": 0, "saved": 0, "alerted": 0}
+    articles = fetch_all() if articles is None else articles
+    stats["fetched"] = len(articles)
+
+    for article in articles:
+        if already_saved(repo, article.url):  # dedup: never analyse twice
+            stats["skipped_old"] += 1
+            continue
+
+        analysis = analyze(article)
+        if analysis.threat_level == "none":
+            stats["skipped_irrelevant"] += 1
+            continue
+
+        saved = repo.create_news_event(_row(article, analysis))
+        stats["saved"] += 1
+
+        if post_alert and analysis.threat_level in ALERT_LEVELS:
+            ts = post_alert(saved)
+            stats["alerted"] += 1
+            channel = os.environ.get("SLACK_ALERT_CHANNEL")
+            if ts and channel:
+                try:
+                    repo.attach_slack_message(saved["id"], channel, ts)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"[pipeline] could not store Slack ts: {exc}")
+    return stats
+
+
+def _slack_poster() -> Callable[[dict[str, Any]], str]:
+    from frontend_app.backend_client import alert_from_news_event
+    from frontend_app.slack.notify import send_alert
+
+    return lambda row: send_alert(alert_from_news_event(row))
+
+
+def main() -> None:
+    load_dotenv()
+    from database import NewsEventRepository, create_supabase_client
+
+    repo = NewsEventRepository(create_supabase_client())
+    poster = _slack_poster()
+    minutes = int(os.environ.get("POLL_MINUTES", "15"))
+
+    while True:
+        print("[pipeline]", run_once(repo, poster))
+        if "--loop" not in sys.argv:
+            break
+        time.sleep(minutes * 60)
+
+
+if __name__ == "__main__":
+    main()
