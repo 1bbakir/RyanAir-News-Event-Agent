@@ -15,8 +15,18 @@ from dotenv import load_dotenv
 from backend.analyzer import analyze
 from backend.rss import Article, fetch_all
 
-# Do not post low-risk news to Slack, only store it.
-ALERT_LEVELS = {"medium", "high", "critical"}
+LEVEL_ORDER = ["low", "medium", "high", "critical"]
+
+
+def alert_levels() -> set[str]:
+    """Levels that get a Slack card. ALERT_MIN_LEVEL in .env (default: high).
+
+    Everything else is only stored in Supabase, so the PR team is not flooded.
+    """
+    minimum = os.environ.get("ALERT_MIN_LEVEL", "high").strip().lower()
+    if minimum not in LEVEL_ORDER:
+        minimum = "high"
+    return set(LEVEL_ORDER[LEVEL_ORDER.index(minimum):])
 
 
 def _row(article: Article, analysis) -> dict[str, Any]:
@@ -30,6 +40,8 @@ def _row(article: Article, analysis) -> dict[str, Any]:
         "company": analysis.company,
         "threat_level": analysis.threat_level,
         "threat_reason": analysis.threat_reason,
+        "sentiment": analysis.sentiment,
+        "is_competitor": analysis.is_competitor,
     }
 
 
@@ -48,6 +60,7 @@ def run_once(
     """Process new articles once. Returns counters for logging and tests."""
     stats = {"fetched": 0, "skipped_old": 0, "skipped_irrelevant": 0, "saved": 0, "alerted": 0}
     articles = fetch_all() if articles is None else articles
+    levels = alert_levels()
     stats["fetched"] = len(articles)
 
     for article in articles:
@@ -63,7 +76,7 @@ def run_once(
         saved = repo.create_news_event(_row(article, analysis))
         stats["saved"] += 1
 
-        if post_alert and analysis.threat_level in ALERT_LEVELS:
+        if post_alert and analysis.threat_level in levels:
             ts = post_alert(saved)
             stats["alerted"] += 1
             channel = os.environ.get("SLACK_ALERT_CHANNEL")
