@@ -113,3 +113,44 @@ def test_alert_min_level(monkeypatch):
     assert alert_levels() == {"medium", "high", "critical"}
     monkeypatch.setenv("ALERT_MIN_LEVEL", "nonsense")
     assert alert_levels() == {"high", "critical"}
+
+
+def test_poll_forever_survives_errors_and_stops(monkeypatch):
+    import threading
+
+    from backend import pipeline
+
+    calls = []
+
+    def flaky(repo, poster):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("network down")
+        stop.set()
+        return {}
+
+    stop = threading.Event()
+    monkeypatch.setattr(pipeline, "run_once", flaky)
+    pipeline._poll_forever(None, None, minutes=0, stop=stop)
+    assert len(calls) == 2  # first failure did not stop the loop
+
+
+def test_server_does_not_start_watcher_in_mock_mode(monkeypatch):
+    from unittest.mock import patch
+
+    from frontend_app import backend_client
+
+    monkeypatch.setenv("SLACK_BOT_TOKEN", "xoxb-test")
+    with patch("slack_sdk.WebClient.auth_test", return_value={"ok": True, "user_id": "UB", "bot_id": "B", "team_id": "T"}):
+        from frontend_app.slack import server
+
+    monkeypatch.setattr(backend_client, "USE_MOCK", True)
+    started = []
+    monkeypatch.setattr("backend.pipeline.start_news_watcher", lambda: started.append(1))
+    server._maybe_start_news_watcher()
+    assert started == []
+
+    monkeypatch.setattr(backend_client, "USE_MOCK", False)
+    monkeypatch.setenv("NEWS_WATCHER", "true")
+    server._maybe_start_news_watcher()
+    assert started == [1]

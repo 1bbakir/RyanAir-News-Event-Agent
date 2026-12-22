@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 import time
 from typing import Any, Callable
 
@@ -95,19 +96,43 @@ def _slack_poster() -> Callable[[dict[str, Any]], str]:
     return lambda row: send_alert(alert_from_news_event(row))
 
 
+def _poll_forever(repo, poster, minutes: int, stop: "threading.Event | None" = None) -> None:
+    """Run the pipeline every `minutes`. One failed run never stops the loop."""
+    while True:
+        try:
+            print("[pipeline]", run_once(repo, poster), flush=True)
+        except Exception as exc:  # noqa: BLE001 - e.g. network down, try again next time
+            print(f"[pipeline] run failed: {exc}", flush=True)
+        if stop is None:
+            time.sleep(minutes * 60)
+        elif stop.wait(minutes * 60):
+            return
+
+
+def start_news_watcher() -> "threading.Thread":
+    """Start the news pipeline in a background thread (used by the Slack server)."""
+    from database import NewsEventRepository, create_supabase_client
+
+    repo = NewsEventRepository(create_supabase_client())
+    minutes = int(os.environ.get("POLL_MINUTES", "15"))
+    thread = threading.Thread(
+        target=_poll_forever, args=(repo, _slack_poster(), minutes), name="news-watcher", daemon=True
+    )
+    thread.start()
+    print(f"[pipeline] news watcher started, every {minutes} min", flush=True)
+    return thread
+
+
 def main() -> None:
     load_dotenv()
     from database import NewsEventRepository, create_supabase_client
 
     repo = NewsEventRepository(create_supabase_client())
     poster = _slack_poster()
-    minutes = int(os.environ.get("POLL_MINUTES", "15"))
-
-    while True:
+    if "--loop" in sys.argv:
+        _poll_forever(repo, poster, int(os.environ.get("POLL_MINUTES", "15")))
+    else:
         print("[pipeline]", run_once(repo, poster))
-        if "--loop" not in sys.argv:
-            break
-        time.sleep(minutes * 60)
 
 
 if __name__ == "__main__":
