@@ -86,6 +86,7 @@ class FakeRepo:
 def test_run_once_saves_alerts_and_dedups(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("SLACK_ALERT_CHANNEL", "#ryanair-alerts")
+    monkeypatch.setenv("ALERT_MIN_LEVEL", "medium")
     repo, posted = FakeRepo(), []
     articles = rss.fetch_all({"Ryanair": SAMPLE})
 
@@ -96,7 +97,19 @@ def test_run_once_saves_alerts_and_dedups(monkeypatch):
     stats = run_once(repo, post, articles)
     assert stats["saved"] == 2 and stats["alerted"] == 1  # only the strike is alert-worthy
     assert posted[0].threat_level == "high"
+    assert posted[0].sentiment == "negative"  # sentiment is stored, not lost
     assert repo.attached == [("id-0", "#ryanair-alerts", "123.456")]
 
     again = run_once(repo, post, articles)
     assert again["skipped_old"] == 2 and again["saved"] == 0
+
+
+def test_alert_min_level(monkeypatch):
+    from backend.pipeline import alert_levels
+
+    monkeypatch.delenv("ALERT_MIN_LEVEL", raising=False)
+    assert alert_levels() == {"high", "critical"}
+    monkeypatch.setenv("ALERT_MIN_LEVEL", "medium")
+    assert alert_levels() == {"medium", "high", "critical"}
+    monkeypatch.setenv("ALERT_MIN_LEVEL", "nonsense")
+    assert alert_levels() == {"high", "critical"}

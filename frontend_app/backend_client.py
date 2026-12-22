@@ -5,8 +5,11 @@ Integration with the real backend = change only this file.
 import os
 from typing import Any
 
+from dotenv import load_dotenv
+
 from frontend_app.schemas import Alert, DraftResult
 
+load_dotenv()  # read .env before USE_MOCK, even if this module is imported first
 USE_MOCK = os.getenv("USE_MOCK_BACKEND", "true").lower() == "true"
 OWN_COMPANY = "ryanair"
 
@@ -34,21 +37,42 @@ def alert_from_news_event(row: dict[str, Any]) -> Alert:
     )
 
 
+_repo = None
+
+
+def _repository():
+    global _repo
+    if _repo is None:
+        from database import NewsEventRepository, create_supabase_client
+
+        _repo = NewsEventRepository(create_supabase_client())
+    return _repo
+
+
+def _is_mock(article_id: str) -> bool:
+    # "@bot demo" cards use mock ids, so the demo keeps working with the real backend on.
+    return USE_MOCK or article_id.startswith("mock-")
+
+
 def draft_pr_response(article_id: str) -> DraftResult:
     """Run the RAG workflow for an article and return a draft (or a refusal)."""
-    if USE_MOCK:
+    if _is_mock(article_id):
         from frontend_app.mock_backend import draft_pr_response as mock_draft
 
         return mock_draft(article_id)
 
-    # TODO(integration): replace with the backend's real function, e.g.
-    # from backend.rag.drafting import draft_pr_response as real_draft
-    # return real_draft(article_id)
-    raise NotImplementedError("Real backend not connected yet - set USE_MOCK_BACKEND=true")
+    from backend.rag import draft_pr_response as rag_draft
+
+    repo = _repository()
+    result = rag_draft(repo.get_news_event(article_id))
+    if result.status == "ok":
+        try:
+            repo.save_pr_draft(article_id, result.draft, ", ".join(result.sources))
+        except Exception as exc:  # noqa: BLE001 - the draft is still shown in Slack
+            print(f"[backend_client] could not save draft: {exc}")
+    return result
 
 
 def approve_draft(article_id: str, user_id: str) -> None:
-    """Record or publish an approved draft when the real workflow is connected."""
-    if USE_MOCK:
-        return
-    raise NotImplementedError("Real approval workflow not connected yet - set USE_MOCK_BACKEND=true")
+    """Approval is shown in Slack ("Approved by"); the draft is already stored in Supabase."""
+    return None

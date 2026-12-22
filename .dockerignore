@@ -12,3 +12,4 @@ tests/
 week1/
 *.patch
 .DS_Store
+chroma_db/

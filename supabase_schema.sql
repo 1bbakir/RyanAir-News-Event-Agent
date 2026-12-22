@@ -10,6 +10,8 @@ create table if not exists public.news_events (
   company text not null default 'Ryanair',
   threat_level text not null check (threat_level in ('low', 'medium', 'high', 'critical')),
   threat_reason text,
+  sentiment text check (sentiment in ('positive', 'neutral', 'negative')),
+  is_competitor boolean not null default false,
   pr_draft text,
   pr_citation text,
   pr_draft_generated_at timestamptz,
@@ -35,3 +37,8 @@ drop trigger if exists set_news_events_updated_at on public.news_events;
 create trigger set_news_events_updated_at
 before update on public.news_events
 for each row execute function public.set_news_events_updated_at();
+
+-- Migration for an existing table (safe to run more than once):
+alter table public.news_events add column if not exists sentiment text
+  check (sentiment in ('positive', 'neutral', 'negative'));
+alter table public.news_events add column if not exists is_competitor boolean not null default false;
