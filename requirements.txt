@@ -5,3 +5,4 @@ pydantic>=2.7
 pytest>=8.0
 feedparser>=6.0,<7
 openai>=1.99,<3
+chromadb>=1.0,<2

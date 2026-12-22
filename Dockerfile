@@ -9,6 +9,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py database.py supabase_schema.sql ./
 COPY frontend_app ./frontend_app
+COPY backend ./backend
+COPY knowledge ./knowledge
 
 # The Supabase-backed backend is the production entry point.
 CMD ["python", "app.py"]
