@@ -34,7 +34,8 @@ def test_fetch_all_dedups_and_survives_broken_feed(monkeypatch):
     ]
 
 
-def test_analyzer_placeholder_levels():
+def test_analyzer_placeholder_levels(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     strike, record, _ = rss.parse_feed(SAMPLE, "Ryanair")
     assert analyze(strike).threat_level == "high"
     assert analyze(record).sentiment == "positive"
@@ -83,6 +84,7 @@ class FakeRepo:
 
 
 def test_run_once_saves_alerts_and_dedups(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("SLACK_ALERT_CHANNEL", "#ryanair-alerts")
     repo, posted = FakeRepo(), []
     articles = rss.fetch_all({"Ryanair": SAMPLE})
