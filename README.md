@@ -109,7 +109,8 @@ unrated rows. Different outlets may still cover the same event.
 The same headline rules screen each airline for safety, security, crew conduct,
 disruption and regulatory signals. These are review prompts, not confirmed
 incidents. Ryanair alert priority is separate and still controls notifications.
-Comparisons use stored ratings and topic-specific guidance without a model call.
+Comparisons calculate statistics from stored ratings and use at most one model
+call for a short recommendation. The figures remain available if that call fails.
 
 To label historical gaps, run `python -m backend.backfill_sentiment --apply`
 with server credentials. This processes up to 100 missing ratings per run;

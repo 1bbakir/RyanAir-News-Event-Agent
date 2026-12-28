@@ -3,6 +3,18 @@ from backend.schemas import DraftResult
 from frontend.slack import blocks
 
 
+def test_coverage_keeps_full_advice_and_all_numbered_links():
+    text = "Summary " * 40 + "\n\n*Recommendation*  Compare response times [6]."
+    urls = ["https://example.org/" + "a" * 840 + str(i) for i in range(6)]
+    message = blocks.agent_answer_message(text, ["coverage"], urls)
+    assert message["text"] == text
+    parts = [block["text"]["text"] for block in message["blocks"]]
+    assert all(len(part) <= 3000 for part in parts)
+    assert parts[1].endswith("response times [6].")
+    for i, url in enumerate(urls, 1):
+        assert f"<{url}|[{i}]>" in "".join(parts)
+
+
 def test_news_sections_preserve_long_links_and_plain_fallback():
     url = "https://example.org/" + "a" * 800
     story = f"**Strike**\n<{url}|BBC> · Published: 21 Dec 2026"

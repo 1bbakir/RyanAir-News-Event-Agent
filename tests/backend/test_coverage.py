@@ -17,19 +17,29 @@ def test_comparison(monkeypatch):
     load = Mock(return_value=rows)
     monkeypatch.setattr(coverage, "load_rows", load)
     llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.return_value = coverage.Advice(recommendation="Compare the first safety updates.", source_id=2)
     rows[0]["sentiment"] = None
     rows[4].update(title="Pilot seen drinking vodka", threat_level="low")
     rows[5].update(title="Emergency landing after Mayday", threat_level="medium")
     answer = answer_question(QUESTION, llm)
     load.assert_called_once_with(["Ryanair", "easyJet", "Wizz Air"], 14)
-    llm.with_structured_output.assert_not_called()
-    assert "easyJet 1/1 — crew conduct" in answer.text
-    assert "Wizz Air 1/1 — flight safety" in answer.text
-    assert "easyJet 0/1 · Wizz Air 0/1" in answer.text
-    assert "Ryanair (4)" in answer.text and "100% negative" in answer.text
-    assert "first public statement" in answer.text and "among 3 rated" in answer.text
-    assert "1 of 6 reports lack" in answer.text
+    invoke.assert_called_once()
+    assert "*easyJet* · 100% negative · 1/1 flagged" in answer.text
+    assert "*Wizz Air* · 100% negative · 1/1 flagged" in answer.text
+    assert "*Ryanair* · 100% negative (3 rated) · 0/4 flagged" in answer.text
+    assert "Compare the first safety updates. [2]" in answer.text
     assert len(answer.sources) == 3 and not answer.refused
+
+
+def test_advice_falls_back_without_cutting_sentences():
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    for bad in ("Review [99].", "x" * 300, "Click https://example.org", "Copy Wizz Air's safety record."):
+        invoke.return_value = coverage.Advice(recommendation=bad, source_id=1)
+        assert "passenger guidance." in coverage.recommendation("compare", [], [{"title": "News"}], llm)
+    invoke.side_effect = TimeoutError
+    assert "passenger guidance." in coverage.recommendation("compare", [], [], llm)
 
 
 def test_same_risk_screen_regardless_of_alert_priority():
@@ -82,6 +92,6 @@ def test_strategy_does_not_infer_disruption(monkeypatch):
     monkeypatch.setattr(coverage, "load_rows", lambda *_: [row])
     llm = Mock()
     llm.with_structured_output.return_value.invoke.return_value = coverage.Advice(
-        recommendation="Apologise for cancellations.")
+        recommendation="Apologise for cancellations.", source_id=1)
     answer = answer_question("How should Ryanair improve its public image?", llm)
     assert "published schedule" in answer.text and "Apologise" not in answer.text
