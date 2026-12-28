@@ -2,6 +2,10 @@
 
 Market-intelligence Slack bot for the Ryanair PR team.
 
+**ChromaDB collections:** `brand_guidelines` (long-term, RAG) and `news_memory` (short-term, last 14 days).
+The same incident reported by several papers becomes one card; the others are added to its thread.
+Cards that fail to post are retried on the next run.
+
 **Flow:** Google News RSS (Ryanair, easyJet, Wizz Air) → OpenAI analysis
 (sentiment, threat level, reason, summary) → Supabase `news_events` →
 colour-coded Slack card → **Draft PR Response** button → RAG over brand
@@ -19,6 +23,7 @@ guideline covers the story → Approve / Regenerate.
 | `backend/analyzer.py` | OpenAI structured analysis (keyword fallback if the API fails) |
 | `backend/pipeline.py` | RSS → analysis → Supabase → Slack, with dedup by URL |
 | `backend/rag.py` | ChromaDB retrieval + drafting with sources / refusal |
+| `backend/memory.py` | ChromaDB short-term memory of recent stories (semantic dedup, search) |
 | `knowledge/*.md` | Brand guidelines used by RAG (sample guidelines, not official) |
 | `database.py`, `supabase_schema.sql` | Supabase access and table |
 | `app.py` | Earlier Supabase test bot (not used in production) |

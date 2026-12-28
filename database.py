@@ -90,3 +90,26 @@ class NewsEventRepository:
         )
         if not response.data:
             raise LookupError(f"News event {event_id} was not found")
+
+    def url_exists(self, url: str) -> bool:
+        response = (
+            self.client.table("news_events")
+            .select("id")
+            .eq("article_url", url)
+            .limit(1)
+            .execute()
+        )
+        return bool(response.data)
+
+    def pending_alerts(self, levels: list[str], since_iso: str) -> list[dict[str, Any]]:
+        """Alert-worthy stories saved after `since_iso` whose Slack card was never posted."""
+        response = (
+            self.client.table("news_events")
+            .select("*")
+            .is_("slack_message_ts", "null")
+            .is_("duplicate_of", "null")
+            .in_("threat_level", levels)
+            .gte("created_at", since_iso)
+            .execute()
+        )
+        return response.data or []
