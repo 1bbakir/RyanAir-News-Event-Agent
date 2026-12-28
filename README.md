@@ -99,6 +99,23 @@ Socket Mode, so it needs no public port.
 python -m pytest -q
 ```
 
+## Comparing media coverage
+
+Ask “Compare Ryanair with its competitors over the last two weeks.” The bot
+uses dated Supabase reports (up to 14 days), excluding marked duplicates.
+Sentiment measures coverage tone, not PR performance. Percentages exclude
+unrated rows. Different outlets may still cover the same event.
+
+The same headline rules screen each airline for safety, security, crew conduct,
+disruption and regulatory signals. These are review prompts, not confirmed
+incidents. Ryanair alert priority is separate and still controls notifications.
+Comparisons use stored ratings and topic-specific guidance without a model call.
+
+To label historical gaps, run `python -m backend.backfill_sentiment --apply`
+with server credentials. This processes up to 100 missing ratings per run;
+omit `--apply` for a preview. Both modes use one model request per report
+before retries. Existing ratings are never overwritten.
+
 ## Deployment and production monitoring
 
 See the [EC2 runbook](ops/README.md) for GitHub Actions checks, automatic rollout,
