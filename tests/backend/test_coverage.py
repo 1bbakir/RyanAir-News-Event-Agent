@@ -1,4 +1,3 @@
-import json
 from unittest.mock import Mock
 
 from backend import coverage
@@ -18,18 +17,45 @@ def test_comparison(monkeypatch):
     load = Mock(return_value=rows)
     monkeypatch.setattr(coverage, "load_rows", load)
     llm = Mock()
-    invoke = llm.with_structured_output.return_value.invoke
-    invoke.return_value = coverage.Advice(recommendation="Review.")
     rows[0]["sentiment"] = None
+    rows[4].update(title="Pilot seen drinking vodka", threat_level="low")
+    rows[5].update(title="Emergency landing after Mayday", threat_level="medium")
     answer = answer_question(QUESTION, llm)
     load.assert_called_once_with(["Ryanair", "easyJet", "Wizz Air"], 14)
-    invoke.assert_called_once()
-    payload = json.loads(invoke.call_args.args[0][1].content)
-    assert len(payload["reports"]) == 4 and "https" not in str(payload)
+    llm.with_structured_output.assert_not_called()
+    assert "easyJet 1/1 — crew conduct" in answer.text
+    assert "Wizz Air 1/1 — flight safety" in answer.text
+    assert "easyJet 0/1 · Wizz Air 0/1" in answer.text
     assert "Ryanair (4)" in answer.text and "100% negative" in answer.text
-    assert "Review." in answer.text and "among 3 rated" in answer.text
+    assert "first public statement" in answer.text and "among 3 rated" in answer.text
     assert "1 of 6 reports lack" in answer.text
-    assert len(answer.sources) == 4 and not answer.refused
+    assert len(answer.sources) == 3 and not answer.refused
+
+
+def test_same_risk_screen_regardless_of_alert_priority():
+    for company in coverage.AIRLINES:
+        row = dict(story(company, 1), title="Flight returns after cockpit security scare")
+        for level in ("low", "critical"):
+            assert coverage.risk_signal(dict(row, threat_level=level)) == "security"
+        assert coverage.risk_signal(dict(row, title="No flights on Christmas Day")) is None
+        assert coverage.risk_signal(dict(row, title="Emergency landing after passenger heart attack")) is None
+
+
+def test_backfill_guards_against_overwriting_concurrent_ratings(monkeypatch):
+    from backend import backfill_sentiment as job
+
+    db = Mock()
+    table = db.table.return_value
+    table.select.return_value.is_.return_value.order.return_value.limit.return_value.execute.return_value.data = [
+        dict(story("Ryanair", 1), id="abc", sentiment=None)]
+    monkeypatch.setattr(job, "analyze_with_llm", lambda article: Mock(sentiment="negative"))
+    assert job.backfill(db) == {"negative": 1}
+    table.update.assert_not_called()
+    guard = table.update.return_value.eq.return_value.is_
+    guard.return_value.execute.return_value.data = []
+    assert job.backfill(db, apply=True) == {}
+    table.update.assert_called_once_with({"sentiment": "negative"})
+    guard.assert_called_once_with("sentiment", "null")
 
 
 def test_sparse_coverage(monkeypatch):
