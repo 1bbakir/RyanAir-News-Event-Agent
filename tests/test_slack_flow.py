@@ -71,3 +71,29 @@ def test_approve_updates_draft(server):
         server.on_approve(ack, body, client)
     ack.assert_called_once()
     assert "Approved by <@U2>" in str(client.chat_update.call_args.kwargs["attachments"])
+
+
+def test_approve_saves_the_shown_text_and_warns_on_failure(server, monkeypatch):
+    from frontend_app import backend_client
+    from frontend_app.schemas import DraftResult
+    from frontend_app.slack import blocks
+
+    draft = blocks.draft_message(DraftResult(status="ok", draft="Fees & <rules>", sources=["a.md"]), "U1", "uuid-9")
+    body = {"actions": [{"value": "uuid-9"}], "channel": {"id": "C1"}, "user": {"id": "U2"},
+            "message": {"ts": "300.3", "thread_ts": "100.1", **draft}}
+    saved = []
+    monkeypatch.setattr(backend_client, "approve_draft", lambda *a: saved.append(a))
+    with _run_now(server):
+        client = MagicMock()
+        server.on_approve(MagicMock(), body, client)
+    assert saved == [("uuid-9", "U2", "Fees & <rules>")]
+    client.chat_postEphemeral.assert_not_called()
+
+    def boom(*_):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(backend_client, "approve_draft", boom)
+    with _run_now(server):
+        client = MagicMock()
+        server.on_approve(MagicMock(), body, client)
+    assert "could not be saved" in client.chat_postEphemeral.call_args.kwargs["text"]

@@ -16,6 +16,11 @@ create table if not exists public.news_events (
   pr_draft text,
   pr_citation text,
   pr_draft_generated_at timestamptz,
+  draft_version integer not null default 0,
+  pr_status text check (pr_status in ('draft', 'approved')),
+  approved_by text,
+  approved_at timestamptz,
+  approved_draft text,
   slack_channel_id text,
   slack_message_ts text,
   created_at timestamptz not null default now(),
@@ -45,3 +50,10 @@ alter table public.news_events add column if not exists sentiment text
 alter table public.news_events add column if not exists is_competitor boolean not null default false;
 alter table public.news_events add column if not exists duplicate_of uuid
   references public.news_events(id) on delete set null;
+-- Approval workflow
+alter table public.news_events add column if not exists draft_version integer not null default 0;
+alter table public.news_events add column if not exists pr_status text
+  check (pr_status in ('draft', 'approved'));
+alter table public.news_events add column if not exists approved_by text;
+alter table public.news_events add column if not exists approved_at timestamptz;
+alter table public.news_events add column if not exists approved_draft text;

@@ -64,15 +64,19 @@ def draft_pr_response(article_id: str) -> DraftResult:
     from backend.rag import draft_pr_response as rag_draft
 
     repo = _repository()
-    result = rag_draft(repo.get_news_event(article_id))
+    row = repo.get_news_event(article_id)
+    result = rag_draft(row)
     if result.status == "ok":
         try:
-            repo.save_pr_draft(article_id, result.draft, ", ".join(result.sources))
+            version = (row.get("draft_version") or 0) + 1  # Regenerate -> version 2, 3 ...
+            repo.save_pr_draft(article_id, result.draft, ", ".join(result.sources), version)
         except Exception as exc:  # noqa: BLE001 - the draft is still shown in Slack
             print(f"[backend_client] could not save draft: {exc}")
     return result
 
 
-def approve_draft(article_id: str, user_id: str) -> None:
-    """Approval is shown in Slack ("Approved by"); the draft is already stored in Supabase."""
-    return None
+def approve_draft(article_id: str, user_id: str, draft: str | None = None) -> None:
+    """Store the approval (who, when, which text) in Supabase. Raises if it could not be saved."""
+    if _is_mock(article_id):
+        return
+    _repository().approve_pr_draft(article_id, user_id, draft)

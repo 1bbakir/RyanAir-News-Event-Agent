@@ -136,7 +136,20 @@ def on_approve(ack, body, client):
         blocks=message.get("blocks"),
         attachments=blocks.draft_with_footer(message["attachments"], f":white_check_mark: Approved by <@{user_id}>"),
     )
-    executor.submit(_safe, backend_client.approve_draft, article_id, user_id)
+    executor.submit(_save_approval, client, channel, message, article_id, user_id)
+
+
+def _save_approval(client, channel, message, article_id, user_id):
+    try:
+        backend_client.approve_draft(article_id, user_id, blocks.draft_text(message))
+    except Exception:
+        log.exception("Saving approval failed for %s", article_id)
+        client.chat_postEphemeral(
+            channel=channel,
+            user=user_id,
+            thread_ts=message.get("thread_ts"),
+            text=":warning: The approval is shown in Slack but could not be saved to the database. Please try again.",
+        )
 
 
 # ---------- background work ----------------------------------------------------

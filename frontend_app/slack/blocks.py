@@ -190,6 +190,15 @@ def loading_message() -> dict:
     }
 
 
+def draft_text(message: dict) -> str | None:
+    """The draft text shown in a draft message (the one the user approved)."""
+    try:
+        text = message["attachments"][0]["blocks"][0]["text"]["text"]
+    except (KeyError, IndexError, TypeError):
+        return None
+    return text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+
 def draft_message(result: DraftResult, user_id: str, article_id: str | None = None) -> dict:
     """Final result: a draft with cited sources, a refusal, or an error.
 
