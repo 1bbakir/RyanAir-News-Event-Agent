@@ -7,7 +7,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from frontend_app.schemas import Alert, DraftResult
+from backend.schemas import Alert, DraftResult
 
 load_dotenv()  # read .env before USE_MOCK, even if this module is imported first
 USE_MOCK = os.getenv("USE_MOCK_BACKEND", "true").lower() == "true"
@@ -43,7 +43,7 @@ _repo = None
 def _repository():
     global _repo
     if _repo is None:
-        from database import NewsEventRepository, create_supabase_client
+        from backend.database import NewsEventRepository, create_supabase_client
 
         _repo = NewsEventRepository(create_supabase_client())
     return _repo
@@ -57,7 +57,7 @@ def _is_mock(article_id: str) -> bool:
 def draft_pr_response(article_id: str) -> DraftResult:
     """Run the RAG workflow for an article and return a draft (or a refusal)."""
     if _is_mock(article_id):
-        from frontend_app.mock_backend import draft_pr_response as mock_draft
+        from frontend.mock_backend import draft_pr_response as mock_draft
 
         return mock_draft(article_id)
 

@@ -180,14 +180,14 @@ def _memory():
 
 
 def _slack_poster() -> Callable[[dict[str, Any]], str]:
-    from frontend_app.backend_client import alert_from_news_event
-    from frontend_app.slack.notify import send_alert
+    from frontend.backend_client import alert_from_news_event
+    from frontend.slack.notify import send_alert
 
     return lambda row: send_alert(alert_from_news_event(row))
 
 
 def _slack_note_poster() -> Callable[[str, str, str], None]:
-    from frontend_app.slack.notify import send_thread_note
+    from frontend.slack.notify import send_thread_note
 
     return send_thread_note
 
@@ -208,7 +208,7 @@ def _poll_forever(repo, poster, minutes: int, stop: "threading.Event | None" = N
 
 def start_news_watcher() -> "threading.Thread":
     """Start the news pipeline in a background thread (used by the Slack server)."""
-    from database import NewsEventRepository, create_supabase_client
+    from backend.database import NewsEventRepository, create_supabase_client
 
     repo = NewsEventRepository(create_supabase_client())
     minutes = int(os.environ.get("POLL_MINUTES", "15"))
@@ -226,7 +226,7 @@ def start_news_watcher() -> "threading.Thread":
 
 def main() -> None:
     load_dotenv()
-    from database import NewsEventRepository, create_supabase_client
+    from backend.database import NewsEventRepository, create_supabase_client
 
     repo = NewsEventRepository(create_supabase_client())
     poster = _slack_poster()

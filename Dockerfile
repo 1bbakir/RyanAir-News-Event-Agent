@@ -7,11 +7,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py database.py supabase_schema.sql ./
-COPY frontend_app ./frontend_app
 COPY backend ./backend
-COPY knowledge ./knowledge
+COPY frontend ./frontend
 
 # One process does everything: Slack bot (cards, buttons, RAG drafts)
 # + news watcher (RSS -> AI -> Supabase -> Slack every POLL_MINUTES).
-CMD ["python", "-m", "frontend_app.slack.server"]
+CMD ["python", "-m", "frontend.slack.server"]

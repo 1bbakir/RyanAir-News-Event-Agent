@@ -8,7 +8,7 @@ Design tip: prototype changes in https://app.slack.com/block-kit-builder first.
 """
 import re
 
-from frontend_app.schemas import Alert, DraftResult
+from backend.schemas import Alert, DraftResult
 
 # Colour of the vertical bar on the left of the card
 COLOR_HIGH = "#D93025"  # red

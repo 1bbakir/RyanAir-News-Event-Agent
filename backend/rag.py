@@ -17,9 +17,9 @@ from typing import Any, Callable, Literal
 
 from pydantic import BaseModel
 
-from frontend_app.schemas import DraftResult
+from backend.schemas import DraftResult
 
-KNOWLEDGE_DIR = Path(os.environ.get("KNOWLEDGE_DIR", Path(__file__).resolve().parent.parent / "knowledge"))
+KNOWLEDGE_DIR = Path(os.environ.get("KNOWLEDGE_DIR", Path(__file__).resolve().parent / "knowledge"))
 CHROMA_PATH = os.environ.get("CHROMA_PATH", "chroma_db")
 COLLECTION = "brand_guidelines"
 EMBED_MODEL = os.environ.get("OPENAI_EMBED_MODEL", "text-embedding-3-small")

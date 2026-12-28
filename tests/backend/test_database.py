@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from database import NewsEventRepository
+from backend.database import NewsEventRepository
 
 
 class FakeQuery:
