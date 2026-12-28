@@ -3,7 +3,7 @@ from pathlib import Path
 from backend import rss
 from backend.analyzer import analyze
 from backend.pipeline import run_once
-from frontend_app.backend_client import alert_from_news_event
+from frontend.backend_client import alert_from_news_event
 
 SAMPLE = (Path(__file__).parent / "fixtures" / "google_news_sample.xml").read_text()
 
@@ -123,11 +123,11 @@ def test_poll_forever_survives_errors_and_stops(monkeypatch):
 def test_server_does_not_start_watcher_in_mock_mode(monkeypatch):
     from unittest.mock import patch
 
-    from frontend_app import backend_client
+    from frontend import backend_client
 
     monkeypatch.setenv("SLACK_BOT_TOKEN", "xoxb-test")
     with patch("slack_sdk.WebClient.auth_test", return_value={"ok": True, "user_id": "UB", "bot_id": "B", "team_id": "T"}):
-        from frontend_app.slack import server
+        from frontend.slack import server
 
     monkeypatch.setattr(backend_client, "USE_MOCK", True)
     started = []

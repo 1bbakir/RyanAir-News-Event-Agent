@@ -1,16 +1,16 @@
 """Entry point for the BACKEND to push an alert into Slack.
 
 Backend usage (after analysing an article):
-    from frontend_app.slack.notify import send_alert
-    send_alert(alert)          # alert is a frontend_app.schemas.Alert
+    from frontend.slack.notify import send_alert
+    send_alert(alert)          # alert is a backend.schemas.Alert
 """
 import os
 
 from dotenv import load_dotenv
 from slack_sdk import WebClient
 
-from frontend_app.schemas import Alert
-from frontend_app.slack.blocks import alert_message
+from backend.schemas import Alert
+from frontend.slack.blocks import alert_message
 
 load_dotenv()
 
@@ -30,8 +30,8 @@ def send_thread_note(channel: str, thread_ts: str, text: str) -> None:
 
 
 if __name__ == "__main__":
-    # Quick manual test: python -m frontend_app.slack.notify
-    from frontend_app.mock_backend import MOCK_ALERTS
+    # Quick manual test: python -m frontend.slack.notify
+    from frontend.mock_backend import MOCK_ALERTS
 
     for a in MOCK_ALERTS:
         print("posted", send_alert(a))

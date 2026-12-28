@@ -5,7 +5,7 @@ import pytest
 from chromadb.config import Settings
 
 from backend import rag
-from frontend_app import backend_client
+from frontend import backend_client
 
 VOCAB = ["strike", "atc", "cancel", "safety", "door", "emergency", "bag", "fee", "data",
          "breach", "competitor", "easyjet", "refund", "tone", "delay", "privacy", "spokesperson"]
@@ -100,7 +100,7 @@ def test_backend_client_real_path_saves_draft(monkeypatch):
 
 def test_mock_ids_still_use_mock_with_real_backend(monkeypatch):
     monkeypatch.setattr(backend_client, "USE_MOCK", False)
-    monkeypatch.setattr("frontend_app.mock_backend.time.sleep", lambda *_: None)
+    monkeypatch.setattr("frontend.mock_backend.time.sleep", lambda *_: None)
     assert backend_client.draft_pr_response("mock-003").status == "refused"
 
 

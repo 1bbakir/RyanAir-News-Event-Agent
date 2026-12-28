@@ -1,6 +1,6 @@
-from frontend_app.mock_backend import MOCK_ALERTS
-from frontend_app.schemas import DraftResult
-from frontend_app.slack import blocks
+from frontend.mock_backend import MOCK_ALERTS
+from backend.schemas import DraftResult
+from frontend.slack import blocks
 
 
 def test_every_alert_renders_with_button():
@@ -30,7 +30,7 @@ def test_refusal_has_no_draft_text():
 
 
 def test_agent_markdown_is_converted_to_slack():
-    from frontend_app.slack.blocks import to_slack_mrkdwn
+    from frontend.slack.blocks import to_slack_mrkdwn
 
     out = to_slack_mrkdwn("* **First Statement**: confirm facts\n## Sources\nSee [BBC](https://bbc.co.uk/x)")
     assert out == "• *First Statement*: confirm facts\n*Sources*\nSee <https://bbc.co.uk/x|BBC>"

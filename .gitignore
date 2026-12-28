@@ -15,3 +15,6 @@ chroma_db/
 # OS / editor
 .DS_Store
 .vscode/
+
+# Patch files dragged into the folder
+*.patch

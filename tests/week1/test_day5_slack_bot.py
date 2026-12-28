@@ -1,4 +1,8 @@
-from week1.day5_slack_bot import build_news_alert_blocks
+from unittest.mock import patch
+
+# Importing the module creates a Slack App; never let it call Slack during tests.
+with patch("slack_sdk.WebClient.auth_test", return_value={"ok": True, "user_id": "UB", "bot_id": "B", "team_id": "T"}):
+    from week1.day5_slack_bot import build_news_alert_blocks
 
 
 def test_news_alert_contains_expected_story_and_actions() -> None:

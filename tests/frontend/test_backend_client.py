@@ -1,7 +1,7 @@
 """Tests for the Supabase-row to Slack-alert mapping."""
 
-from frontend_app.backend_client import alert_from_news_event
-from frontend_app.slack import blocks
+from frontend.backend_client import alert_from_news_event
+from frontend.slack import blocks
 
 
 SUPABASE_ROW = {
