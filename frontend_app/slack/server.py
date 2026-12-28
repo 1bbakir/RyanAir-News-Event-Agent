@@ -189,7 +189,18 @@ def on_open_article(ack):
     ack()  # link buttons still send an event; just acknowledge it
 
 
+def _maybe_start_news_watcher():
+    """With the real backend, this one process also polls the news (no second bot needed)."""
+    if backend_client.USE_MOCK or os.getenv("NEWS_WATCHER", "true").strip().lower() != "true":
+        log.info("News watcher off (USE_MOCK_BACKEND=true or NEWS_WATCHER=false)")
+        return
+    from backend.pipeline import start_news_watcher
+
+    start_news_watcher()
+
+
 def main():
+    _maybe_start_news_watcher()
     if MODE == "http":
         # Webhook mode: Slack calls POST /slack/events (expose locally with ngrok)
         app.start(port=int(os.getenv("PORT", "3000")))

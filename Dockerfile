@@ -12,5 +12,6 @@ COPY frontend_app ./frontend_app
 COPY backend ./backend
 COPY knowledge ./knowledge
 
-# The Supabase-backed backend is the production entry point.
-CMD ["python", "app.py"]
+# One process does everything: Slack bot (cards, buttons, RAG drafts)
+# + news watcher (RSS -> AI -> Supabase -> Slack every POLL_MINUTES).
+CMD ["python", "-m", "frontend_app.slack.server"]
