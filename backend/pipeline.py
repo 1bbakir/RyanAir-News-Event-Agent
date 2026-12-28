@@ -170,11 +170,11 @@ def run_once(
 
 def _memory():
     """Short-term memory needs embeddings (OpenAI). Without a key the pipeline runs without it."""
-    if not os.environ.get("OPENAI_API_KEY"):
-        return None
-    from backend.memory import NewsMemory
+    from backend.memory import get_memory
 
-    memory = NewsMemory()
+    memory = get_memory()
+    if memory is None:
+        return None
     print(f"[pipeline] memory: {memory.collection.count()} recent stories, pruned {memory.prune()}", flush=True)
     return memory
 

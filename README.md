@@ -23,6 +23,7 @@ guideline covers the story → Approve / Regenerate.
 | `backend/analyzer.py` | OpenAI structured analysis (keyword fallback if the API fails) |
 | `backend/pipeline.py` | RSS → analysis → Supabase → Slack, with dedup by URL |
 | `backend/rag.py` | ChromaDB retrieval + drafting with sources / refusal |
+| `backend/agent.py` | LangChain agent for `@bot <question>`: routes to news memory or brand guidelines, cites, refuses |
 | `backend/memory.py` | ChromaDB short-term memory of recent stories (semantic dedup, search) |
 | `knowledge/*.md` | Brand guidelines used by RAG (sample guidelines, not official) |
 | `database.py`, `supabase_schema.sql` | Supabase access and table |
@@ -56,7 +57,8 @@ python -m frontend_app.slack.server
 
 With `USE_MOCK_BACKEND=false` this single process also checks the news every
 `POLL_MINUTES` and posts cards for `ALERT_MIN_LEVEL` and above.
-Mention the bot with `demo` to post mock cards.
+Mention the bot with `demo` to post mock cards, or ask a question
+(`@Ryanair News Agent what happened with easyJet this week?`).
 
 Useful manual commands:
 
@@ -65,6 +67,7 @@ python -m backend.rss                 # print current headlines
 python -m backend.analyzer            # analyse a few real articles
 python -m backend.pipeline            # run the pipeline once
 python -m backend.rag "ATC strike"    # see which guidelines are retrieved
+python -m backend.agent "How should we respond to a strike?"
 ```
 
 ## Docker

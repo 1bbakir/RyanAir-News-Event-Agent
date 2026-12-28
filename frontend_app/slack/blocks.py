@@ -294,9 +294,42 @@ def help_message() -> dict:
                         "I post colour-coded alerts when Ryanair or competitors are in the news.\n\n"
                         "• `@Ryanair News Agent demo` - post sample alerts\n"
                         "• Click *Draft PR Response* on an alert to get a draft based on brand guidelines\n"
-                        "• On the draft: *Approve* it or *Regenerate* a new version"
+                        "• On the draft: *Approve* it or *Regenerate* a new version\n"
+                        "• Ask me anything, e.g. `@Ryanair News Agent what happened with easyJet this week?` "
+                        "or `how should we respond to a strike?`"
                     ),
                 },
             }
+        ],
+    }
+
+
+AGENT_TOOL_LABELS = {
+    "search_recent_news": "recent news memory",
+    "search_brand_guidelines": "brand guidelines",
+}
+
+
+def thinking_message() -> dict:
+    return {
+        "text": "Looking into it…",
+        "blocks": [{"type": "context", "elements": [
+            {"type": "mrkdwn", "text": ":mag: Looking into it… (recent news and brand guidelines)"}]}],
+    }
+
+
+def agent_answer_message(text: str, tools_used: list[str], sources: list[str], refused: bool = False) -> dict:
+    """Answer of the @mention agent. The text is the model's Slack mrkdwn (links allowed)."""
+    used = ", ".join(AGENT_TOOL_LABELS.get(t, t) for t in tools_used) or "none"
+    guideline_sources = [s for s in sources if "#" in s and not s.startswith("http")]
+    icon = ":warning:" if refused else ":robot_face:"
+    context = [{"type": "mrkdwn", "text": f"{icon} Searched: {used}"}]
+    if guideline_sources:
+        context.append({"type": "mrkdwn", "text": ":books: " + ", ".join(f"`{s}`" for s in guideline_sources[:5])})
+    return {
+        "text": _cut(text, 300),
+        "blocks": [
+            {"type": "section", "text": {"type": "mrkdwn", "text": _cut(text)}},
+            {"type": "context", "elements": context},
         ],
     }
