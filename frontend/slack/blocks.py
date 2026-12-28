@@ -333,6 +333,19 @@ def to_slack_mrkdwn(text: str) -> str:
 def agent_answer_message(text: str, tools_used: list[str], sources: list[str], refused: bool = False) -> dict:
     """Answer of the @mention agent. The text is the model's Slack mrkdwn (links allowed)."""
     text = to_slack_mrkdwn(text)
+    if tools_used == ["coverage"] and not refused:
+        # Keep long RSS targets out of the brief and notification preview.
+        sections = [{"type": "section", "text": {"type": "mrkdwn", "text": part}}
+                    for part in text.split("\n\n") if part.strip()]
+        line = "*Sources:*"
+        for i, url in enumerate(sources, 1):
+            link = f" <{url}|[{i}]>"
+            if len(line) + len(link) > MAX_TEXT:
+                sections.append({"type": "section", "text": {"type": "mrkdwn", "text": line}})
+                line = ""
+            line += link
+        sections.append({"type": "section", "text": {"type": "mrkdwn", "text": line}})
+        return {"text": text, "blocks": sections}
     used = ", ".join(AGENT_TOOL_LABELS.get(t, t) for t in tools_used) or "none"
     guideline_sources = [s for s in sources if "#" in s and not s.startswith("http")]
     icon = ":warning:" if refused else ":robot_face:"
