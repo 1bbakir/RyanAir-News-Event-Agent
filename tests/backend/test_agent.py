@@ -39,15 +39,30 @@ def call(name, **args):
 
 def test_news_question_routes_to_memory_and_cites():
     llm = ScriptedLLM(call("search_recent_news", query="strike", days=30),
-                      AIMessage(content="Ryanair cancelled 400 flights (<https://bbc.example/1|BBC>)."))
+                      AIMessage(content="[N1] *ATC strike* — Ryanair cancelled 400 flights."))
     memory = FakeMemory(NEWS)
     answer = agent.answer_question("What happened with strikes?", llm, memory, retrieve=lambda q: [])
     assert llm.tools == ["search_recent_news", "search_brand_guidelines"]
     assert answer.tools_used == ["search_recent_news"] and not answer.refused
     assert answer.sources == ["https://bbc.example/1"]
+    assert "<https://bbc.example/1|BBC> · Published: Date unknown" in answer.text
     assert memory.queries == [("strike", 14)]  # days capped to the 14-day memory
     tool_result = llm.seen[1][-1].content
     assert "Ryanair cancels 400 flights" in tool_result and "BBC" in tool_result
+
+
+def test_brief_orders_incidents_and_rejects_unknown_sources():
+    low = dict(NEWS[0], threat_level="low", url="https://example.org/2", published="2026-12-25")
+    text = agent._news_brief("[N1] Closure\n[N2] Strike\n[N3] Fake\n[N1] Repeat", [low, NEWS[0]])
+    assert text.startswith("*Strike*\n<https://bbc.example/1|BBC>")
+    assert text.endswith("*Closure*\n<https://example.org/2|BBC> · Published: 25 Dec 2026")
+    assert "Fake" not in text and "Repeat" not in text
+
+
+def test_no_service_is_not_evidence_of_cancellations():
+    hit = dict(NEWS[0], title="No flights on Christmas Day", text="Zero flights operated.")
+    brief = agent._news_brief("[N1] Flights were cancelled", [hit])
+    assert "No flights" in brief and "cancelled" not in brief
 
 
 def test_policy_question_can_use_both_tools():

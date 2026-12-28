@@ -3,6 +3,15 @@ from backend.schemas import DraftResult
 from frontend.slack import blocks
 
 
+def test_news_sections_preserve_long_links_and_plain_fallback():
+    url = "https://example.org/" + "a" * 800
+    story = f"**Strike**\n<{url}|BBC> · Published: 21 Dec 2026"
+    message = blocks.agent_answer_message("\n\n".join([story] * 5), ["search_recent_news"], [url])
+    assert len(message["blocks"]) == 6
+    assert url in message["blocks"][4]["text"]["text"]
+    assert "https" not in message["text"] and "BBC" in message["text"]
+
+
 def test_every_alert_renders_with_button():
     for alert in MOCK_ALERTS:
         msg = blocks.alert_message(alert)

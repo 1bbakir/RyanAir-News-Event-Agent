@@ -338,10 +338,14 @@ def agent_answer_message(text: str, tools_used: list[str], sources: list[str], r
     context = [{"type": "mrkdwn", "text": f"{icon} Searched: {used}"}]
     if guideline_sources:
         context.append({"type": "mrkdwn", "text": ":books: " + ", ".join(f"`{s}`" for s in guideline_sources[:5])})
+    # Keep each story and its citation together, even with long RSS URLs.
+    parts = text.split("\n\n") if " · Published: " in text else [text]
+    fallback = re.sub(r"<https?://[^|>]+\|([^>]+)>", r"\1", text)
     return {
-        "text": _cut(text, 300),
+        "text": _cut(fallback, 300),
         "blocks": [
-            {"type": "section", "text": {"type": "mrkdwn", "text": _cut(text)}},
+            *[{"type": "section", "text": {"type": "mrkdwn", "text": _cut(part)}}
+              for part in parts[:48] if part.strip()],
             {"type": "context", "elements": context},
         ],
     }
