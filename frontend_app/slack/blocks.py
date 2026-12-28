@@ -6,6 +6,8 @@ Every function returns a dict with `text` (notification fallback) and either
 
 Design tip: prototype changes in https://app.slack.com/block-kit-builder first.
 """
+import re
+
 from frontend_app.schemas import Alert, DraftResult
 
 # Colour of the vertical bar on the left of the card
@@ -318,8 +320,18 @@ def thinking_message() -> dict:
     }
 
 
+def to_slack_mrkdwn(text: str) -> str:
+    """LLMs often write Markdown; Slack uses its own mrkdwn."""
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"<\2|\1>", text)  # [title](url) -> <url|title>
+    text = re.sub(r"\*\*(.+?)\*\*", r"*\1*", text)  # **bold** -> *bold*
+    text = re.sub(r"^#{1,6}\s*(.+)$", r"*\1*", text, flags=re.M)  # # Heading -> *Heading*
+    text = re.sub(r"^(\s*)\* ", r"\1• ", text, flags=re.M)  # * item -> • item
+    return text
+
+
 def agent_answer_message(text: str, tools_used: list[str], sources: list[str], refused: bool = False) -> dict:
     """Answer of the @mention agent. The text is the model's Slack mrkdwn (links allowed)."""
+    text = to_slack_mrkdwn(text)
     used = ", ".join(AGENT_TOOL_LABELS.get(t, t) for t in tools_used) or "none"
     guideline_sources = [s for s in sources if "#" in s and not s.startswith("http")]
     icon = ":warning:" if refused else ":robot_face:"
