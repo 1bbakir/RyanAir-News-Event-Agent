@@ -12,6 +12,7 @@ create table if not exists public.news_events (
   threat_reason text,
   sentiment text check (sentiment in ('positive', 'neutral', 'negative')),
   is_competitor boolean not null default false,
+  duplicate_of uuid references public.news_events(id) on delete set null,
   pr_draft text,
   pr_citation text,
   pr_draft_generated_at timestamptz,
@@ -42,3 +43,5 @@ for each row execute function public.set_news_events_updated_at();
 alter table public.news_events add column if not exists sentiment text
   check (sentiment in ('positive', 'neutral', 'negative'));
 alter table public.news_events add column if not exists is_competitor boolean not null default false;
+alter table public.news_events add column if not exists duplicate_of uuid
+  references public.news_events(id) on delete set null;

@@ -24,6 +24,11 @@ def send_alert(alert: Alert, channel: str | None = None) -> str:
     return response["ts"]
 
 
+def send_thread_note(channel: str, thread_ts: str, text: str) -> None:
+    """Post a short note in the thread of an existing alert card."""
+    _client.chat_postMessage(channel=channel, thread_ts=thread_ts, text=text, unfurl_links=False)
+
+
 if __name__ == "__main__":
     # Quick manual test: python -m frontend_app.slack.notify
     from frontend_app.mock_backend import MOCK_ALERTS
