@@ -148,14 +148,22 @@ def _news_brief(text, news):
     return "\n\n".join(body for _, body in sorted(stories, key=lambda s: s[0])[:4])
 
 
-def _default_llm():
+def _default_llm(**options):
     from langchain_openai import ChatOpenAI
 
-    return ChatOpenAI(model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini"), temperature=0, timeout=40)
+    return ChatOpenAI(model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini"), temperature=0, timeout=40, **options)
 
 
 def answer_question(question: str, llm=None, memory=None, retrieve=None) -> AgentAnswer:
     """Run the tool-calling loop and return a cited answer, or a refusal."""
+    from backend import coverage
+
+    companies = coverage.scope(question)
+    if companies:
+        model = llm or _default_llm(max_tokens=450, max_retries=0)
+        text, urls = coverage.report(question, companies, model, _citation)
+        return AgentAnswer(text=text, tools_used=["coverage"], sources=urls, refused=not urls)
+
     if retrieve is None:
         from backend.rag import retrieve
     if memory is None:

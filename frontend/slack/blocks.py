@@ -307,6 +307,7 @@ def help_message() -> dict:
 
 
 AGENT_TOOL_LABELS = {
+    "coverage": "news archive by publication date",
     "search_recent_news": "recent news memory",
     "search_brand_guidelines": "brand guidelines",
 }
