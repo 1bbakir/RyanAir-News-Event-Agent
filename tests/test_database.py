@@ -57,3 +57,17 @@ def test_save_pr_draft_raises_when_no_event_was_updated() -> None:
         NewsEventRepository(client).save_pr_draft(
             "event-123", "Draft response", "https://example.com/story"
         )
+
+
+def test_approve_pr_draft_records_who_and_what() -> None:
+    client = FakeClient([{"id": "event-123"}])
+    NewsEventRepository(client).approve_pr_draft("event-123", "U42", "Final statement")
+    payload = client.query.payload
+    assert payload["pr_status"] == "approved" and payload["approved_by"] == "U42"
+    assert payload["approved_draft"] == "Final statement" and payload["approved_at"]
+
+
+def test_save_pr_draft_with_version_marks_draft() -> None:
+    client = FakeClient([{"id": "event-123"}])
+    NewsEventRepository(client).save_pr_draft("event-123", "Draft", "a.md#B", version=2)
+    assert client.query.payload["draft_version"] == 2 and client.query.payload["pr_status"] == "draft"

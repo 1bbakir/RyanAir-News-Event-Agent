@@ -71,3 +71,65 @@ def test_approve_updates_draft(server):
         server.on_approve(ack, body, client)
     ack.assert_called_once()
     assert "Approved by <@U2>" in str(client.chat_update.call_args.kwargs["attachments"])
+
+
+def test_approve_saves_the_shown_text_and_warns_on_failure(server, monkeypatch):
+    from frontend_app import backend_client
+    from frontend_app.schemas import DraftResult
+    from frontend_app.slack import blocks
+
+    draft = blocks.draft_message(DraftResult(status="ok", draft="Fees & <rules>", sources=["a.md"]), "U1", "uuid-9")
+    body = {"actions": [{"value": "uuid-9"}], "channel": {"id": "C1"}, "user": {"id": "U2"},
+            "message": {"ts": "300.3", "thread_ts": "100.1", **draft}}
+    saved = []
+    monkeypatch.setattr(backend_client, "approve_draft", lambda *a: saved.append(a))
+    with _run_now(server):
+        client = MagicMock()
+        server.on_approve(MagicMock(), body, client)
+    assert saved == [("uuid-9", "U2", "Fees & <rules>")]
+    client.chat_postEphemeral.assert_not_called()
+
+    def boom(*_):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(backend_client, "approve_draft", boom)
+    with _run_now(server):
+        client = MagicMock()
+        server.on_approve(MagicMock(), body, client)
+    assert "could not be saved" in client.chat_postEphemeral.call_args.kwargs["text"]
+
+
+def test_mention_question_goes_to_agent_in_background(server, monkeypatch):
+    import sys
+    import types
+
+    from frontend_app import backend_client
+
+    monkeypatch.setattr(backend_client, "USE_MOCK", False)
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    fake = types.ModuleType("backend.agent")
+    fake.answer_question = lambda q: types.SimpleNamespace(
+        text=f"answer to {q}", tools_used=["search_recent_news"], sources=["https://x"], refused=False)
+    monkeypatch.setitem(sys.modules, "backend.agent", fake)
+
+    client, say = MagicMock(), MagicMock()
+    client.chat_postMessage.return_value = {"ts": "500.5"}
+    with _run_now(server):
+        server.on_mention({"text": "<@UBOT> what about easyJet?", "channel": "C1", "ts": "400.4"}, say, client)
+    assert client.chat_postMessage.call_args.kwargs["thread_ts"] == "400.4"
+    update = client.chat_update.call_args.kwargs
+    assert update["ts"] == "500.5" and "answer to what about easyJet?" in str(update["blocks"])
+    assert "recent news memory" in str(update["blocks"])
+    say.assert_not_called()
+
+
+def test_mention_demo_and_help_still_work(server, monkeypatch):
+    from frontend_app import backend_client
+
+    monkeypatch.setattr(backend_client, "USE_MOCK", False)
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    client, say = MagicMock(), MagicMock()
+    server.on_mention({"text": "<@UBOT> demo", "channel": "C1", "ts": "1"}, say, client)
+    assert client.chat_postMessage.call_count == 5
+    server.on_mention({"text": "<@UBOT>", "channel": "C1", "ts": "2"}, say, client)
+    say.assert_called_once()

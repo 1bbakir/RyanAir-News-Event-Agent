@@ -86,7 +86,7 @@ def test_backend_client_real_path_saves_draft(monkeypatch):
         def get_news_event(self, article_id):
             return {**STRIKE_ROW, "id": article_id}
 
-        def save_pr_draft(self, article_id, draft, citation):
+        def save_pr_draft(self, article_id, draft, citation, version=None):
             saved.append((article_id, draft, citation))
 
     monkeypatch.setattr(backend_client, "USE_MOCK", False)
@@ -106,3 +106,34 @@ def test_mock_ids_still_use_mock_with_real_backend(monkeypatch):
 
 def test_prompt_forbids_invented_details():
     assert "[flight number]" in rag.DRAFT_PROMPT and "NEVER invent" in rag.DRAFT_PROMPT
+
+
+def test_regenerate_increments_draft_version(monkeypatch):
+    calls = []
+
+    class Repo:
+        def get_news_event(self, article_id):
+            return {**STRIKE_ROW, "id": article_id, "draft_version": 2}
+
+        def save_pr_draft(self, article_id, draft, citation, version=None):
+            calls.append(version)
+
+    monkeypatch.setattr(backend_client, "USE_MOCK", False)
+    monkeypatch.setattr(backend_client, "_repo", Repo())
+    monkeypatch.setattr(rag, "draft_pr_response", lambda row: rag.DraftResult(status="ok", draft="S", sources=["a"]))
+    backend_client.draft_pr_response("uuid-1")
+    assert calls == [3]
+
+
+def test_approve_is_saved_for_real_articles_only(monkeypatch):
+    approved = []
+
+    class Repo:
+        def approve_pr_draft(self, article_id, user_id, draft):
+            approved.append((article_id, user_id, draft))
+
+    monkeypatch.setattr(backend_client, "USE_MOCK", False)
+    monkeypatch.setattr(backend_client, "_repo", Repo())
+    backend_client.approve_draft("mock-001", "U1", "x")  # demo card -> nothing saved
+    backend_client.approve_draft("uuid-1", "U1", "Final text")
+    assert approved == [("uuid-1", "U1", "Final text")]

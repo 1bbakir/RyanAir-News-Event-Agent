@@ -72,18 +72,21 @@ class NewsEventRepository:
             raise LookupError(f"News event {event_id} was not found")
         return response.data
 
-    def save_pr_draft(self, event_id: str, draft: str, citation: str) -> None:
+    def save_pr_draft(
+        self, event_id: str, draft: str, citation: str, version: int | None = None
+    ) -> None:
         now = datetime.now(timezone.utc).isoformat()
+        payload = {
+            "pr_draft": draft,
+            "pr_citation": citation,
+            "pr_draft_generated_at": now,
+            "updated_at": now,
+        }
+        if version is not None:  # approval workflow columns (see supabase_schema.sql)
+            payload.update({"draft_version": version, "pr_status": "draft"})
         response = (
             self.client.table("news_events")
-            .update(
-                {
-                    "pr_draft": draft,
-                    "pr_citation": citation,
-                    "pr_draft_generated_at": now,
-                    "updated_at": now,
-                }
-            )
+            .update(payload)
             .eq("id", event_id)
             .select("id")
             .execute()
@@ -113,3 +116,24 @@ class NewsEventRepository:
             .execute()
         )
         return response.data or []
+
+    def approve_pr_draft(self, event_id: str, user_id: str, draft: str | None) -> None:
+        """Record who approved which text, and when."""
+        now = datetime.now(timezone.utc).isoformat()
+        response = (
+            self.client.table("news_events")
+            .update(
+                {
+                    "pr_status": "approved",
+                    "approved_by": user_id,
+                    "approved_at": now,
+                    "approved_draft": draft,
+                    "updated_at": now,
+                }
+            )
+            .eq("id", event_id)
+            .select("id")
+            .execute()
+        )
+        if not response.data:
+            raise LookupError(f"News event {event_id} was not found")

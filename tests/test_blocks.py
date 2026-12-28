@@ -27,3 +27,10 @@ def test_draft_cites_sources():
 def test_refusal_has_no_draft_text():
     msg = blocks.draft_message(DraftResult(status="refused", reason="nothing found"), "U1")
     assert msg["text"] == "Draft not generated"
+
+
+def test_agent_markdown_is_converted_to_slack():
+    from frontend_app.slack.blocks import to_slack_mrkdwn
+
+    out = to_slack_mrkdwn("* **First Statement**: confirm facts\n## Sources\nSee [BBC](https://bbc.co.uk/x)")
+    assert out == "• *First Statement*: confirm facts\n*Sources*\nSee <https://bbc.co.uk/x|BBC>"

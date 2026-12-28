@@ -12,6 +12,7 @@ Buttons:
 """
 import logging
 import os
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -55,12 +56,30 @@ def _claim(article_id: str) -> bool:
 # ---------- @mention -------------------------------------------------------
 @app.event("app_mention")
 def on_mention(event, say, client):
-    text = event.get("text", "").lower()
-    if "demo" in text:
+    question = re.sub(r"<@[A-Z0-9]+>", "", event.get("text", "")).strip()
+    lowered = question.lower()
+    if lowered == "demo" or lowered.startswith("demo "):
         for alert in MOCK_ALERTS:
             client.chat_postMessage(channel=event["channel"], **blocks.alert_message(alert))
-    else:
+    elif not question or lowered in {"help", "?"} or backend_client.USE_MOCK or not os.getenv("OPENAI_API_KEY"):
         say(**blocks.help_message())
+    else:
+        # questions go to the LangChain agent in the background (Slack wants an answer within 3 s)
+        thread_ts = event.get("thread_ts") or event["ts"]
+        placeholder = client.chat_postMessage(channel=event["channel"], thread_ts=thread_ts, **blocks.thinking_message())
+        executor.submit(_answer_question, client, event["channel"], placeholder["ts"], question)
+
+
+def _answer_question(client, channel, placeholder_ts, question):
+    try:
+        from backend.agent import answer_question
+
+        answer = answer_question(question)
+        message = blocks.agent_answer_message(answer.text, answer.tools_used, answer.sources, answer.refused)
+    except Exception as exc:  # never leave the "Looking into it" message hanging
+        log.exception("Agent failed for %r", question)
+        message = blocks.agent_answer_message(f":x: Sorry, something went wrong: {exc}", [], [], refused=True)
+    client.chat_update(channel=channel, ts=placeholder_ts, **message)
 
 
 # ---------- [Draft PR Response] on the alert card ----------------------------
@@ -136,7 +155,20 @@ def on_approve(ack, body, client):
         blocks=message.get("blocks"),
         attachments=blocks.draft_with_footer(message["attachments"], f":white_check_mark: Approved by <@{user_id}>"),
     )
-    executor.submit(_safe, backend_client.approve_draft, article_id, user_id)
+    executor.submit(_save_approval, client, channel, message, article_id, user_id)
+
+
+def _save_approval(client, channel, message, article_id, user_id):
+    try:
+        backend_client.approve_draft(article_id, user_id, blocks.draft_text(message))
+    except Exception:
+        log.exception("Saving approval failed for %s", article_id)
+        client.chat_postEphemeral(
+            channel=channel,
+            user=user_id,
+            thread_ts=message.get("thread_ts"),
+            text=":warning: The approval is shown in Slack but could not be saved to the database. Please try again.",
+        )
 
 
 # ---------- background work ----------------------------------------------------

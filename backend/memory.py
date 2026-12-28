@@ -99,3 +99,14 @@ class NewsMemory:
         if old:
             self.collection.delete(ids=old)
         return len(old)
+
+
+_shared: "NewsMemory | None" = None
+
+
+def get_memory() -> "NewsMemory | None":
+    """One shared memory per process (news watcher + agent). None without an OpenAI key."""
+    global _shared
+    if _shared is None and os.environ.get("OPENAI_API_KEY"):
+        _shared = NewsMemory()
+    return _shared
