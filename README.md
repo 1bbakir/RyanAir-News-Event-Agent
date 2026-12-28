@@ -98,3 +98,8 @@ Socket Mode, so it needs no public port.
 ```bash
 python -m pytest -q
 ```
+
+## Deployment and production monitoring
+
+See the [EC2 runbook](ops/README.md) for GitHub Actions checks, automatic rollout,
+rollback, and monitoring.

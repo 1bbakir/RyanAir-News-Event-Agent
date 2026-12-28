@@ -1,0 +1,29 @@
+name: Agent CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check deployment and monitoring
+        run: |
+          for script in ops/*.sh; do bash -n "$script"; done
+          bash ops/test.sh
+          bash ops/test-deploy.sh
+      - name: Build production image
+        run: docker build -t agent-ci .
+      - name: Run isolated tests
+        run: |
+          docker run --rm --network none -v "$PWD/tests:/app/tests:ro" \
+            -v "$PWD/week1:/app/week1:ro" agent-ci python -m pytest -q -p no:cacheprovider
